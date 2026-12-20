@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 128" role="img" aria-label="Hisabi حسابي">
+  <style>.t{fill:#0f172a}@media (prefers-color-scheme:dark){.t{fill:#fff}}</style>
+  <rect width="128" height="128" rx="30" fill="#0d9488"/>
+  <rect x="32" y="30" width="14" height="68" rx="7" fill="#fff"/>
+  <rect x="82" y="30" width="14" height="68" rx="7" fill="#fff"/>
+  <circle cx="64" cy="64" r="17" fill="#fbbf24"/>
+  <circle cx="64" cy="64" r="9" fill="none" stroke="#b45309" stroke-width="3" opacity=".55"/>
+  <text class="t" x="152" y="70" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="56" font-weight="700">Hisabi</text>
+  <text x="153" y="108" font-family="'Noto Naskh Arabic', 'Segoe UI', Tahoma, system-ui, sans-serif" font-size="32" font-weight="600" fill="#14b8a6">حسابي</text>
+</svg>

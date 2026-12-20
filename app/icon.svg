@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <style>.bg{fill:#0d9488}.bar{fill:#fff}@media (prefers-color-scheme:dark){.bg{fill:#14b8a6}.bar{fill:#0f172a}}</style>
+  <rect class="bg" width="128" height="128" rx="30"/>
+  <rect class="bar" x="32" y="30" width="14" height="68" rx="7"/>
+  <rect class="bar" x="82" y="30" width="14" height="68" rx="7"/>
+  <circle cx="64" cy="64" r="17" fill="#fbbf24"/>
+  <circle cx="64" cy="64" r="9" fill="none" stroke="#b45309" stroke-width="3" opacity=".55"/>
+</svg>
