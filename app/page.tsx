@@ -3,32 +3,17 @@ import { ReactNode, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, Tooltip, XAxis, YAxis } from 'recharts';
 import { useStore } from '@/lib/store';
-import { Cur, Tx, balance, fmt, iso } from '@/lib/calc';
+import { Cur, Tx, balance, fmt, iso, loanStats } from '@/lib/calc';
 import { AccIcon } from '@/components/ui';
 import TxItem from '@/components/TxItem';
+import { Chart, Empty } from '@/components/Chart';
+import AllIndexesChart from '@/components/AllIndexesChart';
 
 const COL = ['#0d9488', '#2563eb', '#d97706', '#dc2626', '#7c3aed', '#db2777', '#65a30d', '#0891b2', '#ea580c', '#64748b'];
 const H = 256;
 const mk = (x: Date) => iso(x).slice(0, 7);
 const fin = (x: number) => (Number.isFinite(x) ? x : 0);
 
-// Measures its own width and hands fixed pixel sizes to the chart (no ResponsiveContainer).
-function Chart({ children }: { children: (w: number, h: number) => ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [w, setW] = useState(0);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const measure = () => setW(Math.floor(el.getBoundingClientRect().width));
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  return <div ref={ref} className="w-full" style={{ height: H }}>{w > 0 && children(w, H)}</div>;
-}
-
-const Empty = ({ text }: { text: string }) => <p className="grid place-items-center text-sm text-slate-500" style={{ height: H }}>{text}</p>;
 
 function Stat({ label, value, sub, rep }: { label: string; value: number; sub?: string; rep: Cur }) {
   return (
@@ -55,7 +40,7 @@ export default function Dashboard() {
   const { d, conv } = useStore();
   const rep = d.rep;
   const act = d.accounts.filter(a => !a.archived);
-  const bal = (a: (typeof act)[number]) => fin(conv(balance(a, d.txs), a.currency));
+  const bal = (a: (typeof act)[number]) => fin(conv(balance(a, d), a.currency));
   const v = (t: Tx) => fin(conv(t.amount, t.currency, t.rate));
   const sum = (type: Tx['type'], m: string) => d.txs.filter(t => t.type === type && t.date.startsWith(m)).reduce((s, t) => s + v(t), 0);
   const now = mk(new Date());
@@ -68,6 +53,9 @@ export default function Dashboard() {
     .map(c => ({ name: c.name, value: Math.round(d.txs.filter(t => t.categoryId === c.id && t.type === 'expense' && t.date.startsWith(now)).reduce((s, t) => s + v(t), 0)) }))
     .filter(x => x.value > 0);
   const dist = act.map(a => ({ name: a.name, value: Math.max(0, Math.round(bal(a))) })).filter(x => x.value > 0);
+  const lstat = d.loans.map(l => ({ l, ...loanStats(l, d.payments), c: (d.accounts.find(a => a.id === l.accountId)?.currency ?? 'SDG') as Cur }));
+  const owed = lstat.filter(r => r.l.direction === 'lent').reduce((s, r) => s + fin(conv(r.outstanding, r.c)), 0);
+  const owe = lstat.filter(r => r.l.direction === 'borrowed').reduce((s, r) => s + fin(conv(r.outstanding, r.c)), 0);
   const recent = [...d.txs].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
 
   return (
@@ -79,11 +67,17 @@ export default function Dashboard() {
         <Stat rep={rep} label="Expenses" value={sum('expense', now)} sub="This month" />
         <Stat rep={rep} label="Total savings" value={savings} sub="Savings accounts" />
       </div>
+      {d.loans.length > 0 && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Stat rep={rep} label="Owed to me" value={owed} sub="Outstanding loans I gave" />
+          <Stat rep={rep} label="I owe" value={owe} sub="Outstanding money I borrowed" />
+        </div>
+      )}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {act.map(a => (
           <Link href="/accounts" key={a.id} className="card flex items-center gap-3 hover:border-teal-500">
             <span className="grid h-10 w-10 place-items-center rounded-xl bg-teal-50 text-teal-600 dark:bg-teal-950"><AccIcon type={a.type} /></span>
-            <div className="min-w-0"><p className="truncate text-sm font-medium">{a.name}</p><p className="text-xs capitalize text-slate-500">{a.type}</p><p className="text-sm font-semibold">{fmt(balance(a, d.txs), a.currency)}</p></div>
+            <div className="min-w-0"><p className="truncate text-sm font-medium">{a.name}</p><p className="text-xs capitalize text-slate-500">{a.type}</p><p className="text-sm font-semibold">{fmt(balance(a, d), a.currency)}</p></div>
           </Link>
         ))}
       </div>
@@ -105,6 +99,10 @@ export default function Dashboard() {
           ) : <Empty text="No income or expenses in the last 6 months" />}
         </div>
         <div className="card min-w-0"><h3 className="mb-2 text-sm font-semibold">Spending by category · this month</h3><Donut data={byCat} rep={rep} /></div>
+        <div className="card min-w-0 lg:col-span-2">
+          <div className="mb-2 flex items-center justify-between"><h3 className="text-sm font-semibold">Price indexes and exchange rate</h3><Link href="/indexes" className="text-xs text-teal-600">Open</Link></div>
+          <AllIndexesChart />
+        </div>
         <div className="card min-w-0"><h3 className="mb-2 text-sm font-semibold">Account balance distribution ({rep})</h3><Donut data={dist} rep={rep} /></div>
         <div className="card min-w-0">
           <div className="mb-1 flex items-center justify-between"><h3 className="text-sm font-semibold">Recent transactions</h3><Link href="/transactions" className="text-xs text-teal-600">View all</Link></div>

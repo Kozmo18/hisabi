@@ -1,9 +1,14 @@
 export type Cur = 'SDG' | 'USD';
 export interface Account { id: string; name: string; type: 'cash' | 'bank' | 'savings' | 'other'; currency: Cur; opening: number; archived?: boolean }
-export interface Category { id: string; name: string; kind: 'income' | 'expense' }
-export interface Tx { id: string; type: 'income' | 'expense' | 'transfer'; date: string; amount: number; currency: Cur; accountId: string; toAccountId?: string; toAmount?: number; rate?: number; categoryId?: string; description: string; receipt?: string }
+export interface Category { id: string; name: string; kind: 'income' | 'expense'; system?: boolean }
+export type FeeParent = 'income' | 'expense' | 'transfer' | 'loan' | 'loan_payment';
+export interface Tx { notes?: string; feeFor?: { type: FeeParent; id: string }; id: string; type: 'income' | 'expense' | 'transfer'; date: string; amount: number; currency: Cur; accountId: string; toAccountId?: string; toAmount?: number; rate?: number; categoryId?: string; description: string; receipt?: string }
 export interface Rate { id: string; date: string; usdSdg: number }
-export interface Data { accounts: Account[]; categories: Category[]; txs: Tx[]; rates: Rate[]; rep: Cur }
+export interface PriceItem { id: string; kind: 'food' | 'transport'; name: string; unit: string; weight: number; active: boolean; sort: number }
+export interface PricePoint { id: string; itemId: string; month: string; price: number }
+export interface Loan { id: string; direction: 'lent' | 'borrowed'; person: string; accountId: string; amount: number; date: string; notes?: string }
+export interface LoanPayment { id: string; loanId: string; accountId: string; direction: 'lent' | 'borrowed'; amount: number; date: string; notes?: string }
+export interface Data { accounts: Account[]; categories: Category[]; txs: Tx[]; rates: Rate[]; items: PriceItem[]; prices: PricePoint[]; loans: Loan[]; payments: LoanPayment[]; rep: Cur }
 
 export const uid = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = (Math.random() * 16) | 0; return (c === 'x' ? r : (r & 3) | 8).toString(16); });
 const p = (n: number) => String(n).padStart(2, '0');
@@ -21,17 +26,31 @@ export const latestRate = (r: Rate[]) => {
 export const convert = (a: number, from: Cur, to: Cur, rate: number) =>
   from === to ? a : from === 'USD' ? a * rate : a / rate;
 
-// Balance always stays in the account's own currency.
-export const balance = (a: Account, txs: Tx[]) =>
-  txs.reduce((s, t) => {
+// Balance always stays in the account's own currency. Includes loans (lent = money out, borrowed = money in) and repayments.
+export const balance = (a: Account, d: Pick<Data, 'txs' | 'loans' | 'payments'>) => {
+  let s = a.opening;
+  for (const t of d.txs) {
     if (t.type === 'transfer') {
       if (t.accountId === a.id) s -= t.amount;
       if (t.toAccountId === a.id) s += t.toAmount ?? t.amount;
-      return s;
-    }
-    if (t.accountId !== a.id) return s;
-    return t.type === 'income' ? s + t.amount : s - t.amount;
-  }, a.opening);
+    } else if (t.accountId === a.id) s += t.type === 'income' ? t.amount : -t.amount;
+  }
+  for (const l of d.loans) if (l.accountId === a.id) s += l.direction === 'lent' ? -l.amount : l.amount;
+  for (const p of d.payments) if (p.accountId === a.id) s += p.direction === 'lent' ? p.amount : -p.amount;
+  return s;
+};
+
+export const loanStats = (l: Loan, payments: LoanPayment[]) => {
+  const repaid = Math.round(payments.filter(p => p.loanId === l.id).reduce((s, p) => s + p.amount, 0) * 100) / 100;
+  return { repaid, outstanding: Math.round((l.amount - repaid) * 100) / 100 };
+};
+
+// A transaction fee is its own expense record, linked to its parent and filed under the system fee category.
+// No fee on cash accounts.
+export function buildFee(a: { amount: number; acc?: Account; cat?: Category; date: string; rate: number; existing?: Tx; parent: { type: FeeParent; id: string }; desc: string }): Tx | undefined {
+  if (!(a.amount > 0) || !a.acc || a.acc.type === 'cash' || !a.cat) return undefined;
+  return { id: a.existing?.id ?? uid(), type: 'expense', date: a.date, amount: a.amount, currency: a.acc.currency, accountId: a.acc.id, categoryId: a.cat.id, rate: a.existing?.rate ?? a.rate, description: `Fee: ${a.desc}`, feeFor: a.parent };
+}
 
 const exp = ['Food', 'Transportation', 'Shopping', 'Bills', 'Family Support', 'Healthcare', 'Education', 'Entertainment', 'Personal Care', 'Other'];
 const inc = ['Salary', 'Additional Income', 'Gifts', 'Business Income', 'Refunds', 'Other Income'];
@@ -76,5 +95,5 @@ export function seed(): Data {
   }));
   txs.push({ id: uid(), type: 'transfer', date: ago(6), amount: 100, currency: 'USD', accountId: 'a3', toAccountId: 'a1', toAmount: 260000, rate: 2600, description: 'Exchange to SDG wallet' });
   const rates: Rate[] = [{ id: uid(), date: ago(120), usdSdg: 2300 }, { id: uid(), date: ago(30), usdSdg: 2450 }, { id: uid(), date: ago(0), usdSdg: 2600 }];
-  return { accounts, categories, txs, rates, rep: 'SDG' };
+  return { accounts, categories, txs, rates, items: [], prices: [], loans: [], payments: [], rep: 'SDG' };
 }

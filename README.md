@@ -22,6 +22,8 @@ Next.js · React · TypeScript · Tailwind CSS · Supabase
 - **Multi-currency transfers**: move money between SDG and USD accounts with a manual rate and the received amount. Transfers never count as income or expenses.
 - **Exchange rates**: manual USD/SDG rates with effective dates and history. Each transaction keeps the rate it was saved with.
 - **Categories**: separate income and expense categories you can add, rename and delete.
+- **Fees and loans**: every transaction fee is saved as its own linked expense in a protected Transaction Fees category (none for cash). Money you lend or borrow is tracked as a debt with repayments, separate from expenses.
+- **Price indexes**: a Food Price Index and a Transport Index (fuel and public transport fares) built from monthly prices you enter, with editable item weights. The first month is the base (100), kept separate from your accounts.
 - **Accounts and security**: email and password login, password reset, and an account settings page for name, email and password.
 - **Responsive**: sidebar on desktop, bottom navigation on mobile, light and dark themes, and an installable Home Screen icon.
 - **Row Level Security**: every table and storage file is private to the signed-in user.
@@ -50,6 +52,8 @@ npm install
    1. `supabase/01_schema.sql`
    2. `supabase/02_multicurrency.sql`
    3. `supabase/03_frontend_alignment.sql`
+   4. `supabase/04_price_indexes.sql`
+   5. `supabase/05_fees_loans.sql`
 3. In **Authentication → URL Configuration**, set the Site URL to your app address (`http://localhost:3000` for local use) and add it to Redirect URLs.
 
 ### 3. Add your keys

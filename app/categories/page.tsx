@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { Lock, Plus, Trash2 } from 'lucide-react';
 import { useStore } from '@/lib/store';
 import { Category, uid } from '@/lib/calc';
 
@@ -15,10 +15,17 @@ export default function Categories() {
     up(x => ({ ...x, categories: [...x.categories, { id: uid(), name: n, kind }] }));
     setName('');
   };
-  const rename = (id: string, n: string) => { if (n.trim()) up(x => ({ ...x, categories: x.categories.map(c => (c.id === id ? { ...c, name: n.trim() } : c)) })); };
+  const rename = (c: Category, n: string) => {
+    const v = n.trim();
+    if (!v || v === c.name) return;
+    if (d.categories.some(o => o.id !== c.id && o.kind === c.kind && o.name.toLowerCase() === v.toLowerCase())) return alert('Category already exists.');
+    up(x => ({ ...x, categories: x.categories.map(o => (o.id === c.id ? { ...o, name: v } : o)) }));
+  };
   const del = (c: Category) => {
-    if (d.txs.some(t => t.categoryId === c.id)) return alert('This category is used by transactions. Rename it instead.');
-    up(x => ({ ...x, categories: x.categories.filter(o => o.id !== c.id) }));
+    if (c.system) return alert('The Transaction Fees category is built in and cannot be deleted.');
+    const n = d.txs.filter(t => t.categoryId === c.id).length;
+    if (!confirm(n ? `Delete "${c.name}"? ${n} transaction(s) will become uncategorized.` : `Delete "${c.name}"?`)) return;
+    up(x => ({ ...x, categories: x.categories.filter(o => o.id !== c.id), txs: x.txs.map(t => (t.categoryId === c.id ? { ...t, categoryId: undefined } : t)) }));
   };
   return (
     <div className="space-y-4">
@@ -33,8 +40,10 @@ export default function Categories() {
           <div className="grid gap-2 sm:grid-cols-2">
             {d.categories.filter(c => c.kind === k).map(c => (
               <div key={c.id} className="flex gap-2">
-                <input className="inp" defaultValue={c.name} onBlur={e => rename(c.id, e.target.value)} />
-                <button className="btn px-2.5" aria-label="Delete" onClick={() => del(c)}><Trash2 size={16} /></button>
+                <input className="inp" defaultValue={c.name} disabled={c.system} onBlur={e => rename(c, e.target.value)} />
+                {c.system
+                  ? <span className="btn px-2.5 text-slate-400" title="Built in: used for transaction fees"><Lock size={16} /></span>
+                  : <button className="btn px-2.5" aria-label="Delete" onClick={() => del(c)}><Trash2 size={16} /></button>}
               </div>
             ))}
           </div>
